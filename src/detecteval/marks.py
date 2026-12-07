@@ -27,6 +27,7 @@ METHOD = "windows"      # chosen by measurement, as are the two bars: results/ma
 WEAK = 1.33             # a sentence at or above this value is marked
 STRONG = 7.77           # and at or above this one, marked strongly
 MIN_SENTENCES = 3       # a shorter passage is too little to tell sentences apart
+MAX_WINDOWS = 48        # model runs one passage may cost for its marks; the measured texts had up to 47 sentences
 
 _END = re.compile(r"[.!?][\"'”’)\]]*$")
 _OPENS = re.compile(r"[\"'“‘(\[]*[A-Z0-9]")
@@ -85,22 +86,41 @@ def leave_one_out(sentences: list[str], score: Scorer, at_most: int = 8) -> list
     return values
 
 
-def windows(sentences: list[str], score: Scorer, words: int = 75) -> list[float]:
-    """Per sentence, the score of the run of sentences around it that first reaches ``words`` words."""
+def windows(sentences: list[str], score: Scorer, words: int = 75, at_most: int = MAX_WINDOWS) -> list[float]:
+    """Per sentence, the score of the run of sentences around it that first reaches ``words`` words.
+
+    At most ``at_most`` runs are scored, however many sentences there are: a text of very short sentences
+    must not cost a model run each. Past that number only evenly spaced sentences get a run of their own
+    and each of the others takes the value of the nearest one that did. A run shared by several sentences
+    is scored once.
+    """
+    if at_most < 2:
+        raise ValueError("at_most must be at least 2")
     counts = [len(sentence.split(" ")) for sentence in sentences]
-    texts = []
-    for index in range(len(sentences)):
+    total = len(sentences)
+    scored = (list(range(total)) if total <= at_most
+              else sorted({round(step * (total - 1) / (at_most - 1)) for step in range(at_most)}))
+    spans = []
+    for index in scored:
         first = last = index
         size = counts[index]
-        while size < words and (first > 0 or last < len(sentences) - 1):
-            if last < len(sentences) - 1 and (first == 0 or last - index <= index - first):
+        while size < words and (first > 0 or last < total - 1):
+            if last < total - 1 and (first == 0 or last - index <= index - first):
                 last += 1
                 size += counts[last]
             else:
                 first -= 1
                 size += counts[first]
-        texts.append(" ".join(sentences[first:last + 1]))
-    return score(texts)
+        spans.append((first, last))
+    distinct = list(dict.fromkeys(spans))
+    value = dict(zip(distinct, score([" ".join(sentences[first:last + 1]) for first, last in distinct]),
+                     strict=True))
+    values, nearest = [], 0
+    for index in range(total):
+        while nearest + 1 < len(scored) and abs(scored[nearest + 1] - index) <= abs(scored[nearest] - index):
+            nearest += 1
+        values.append(value[spans[nearest]])
+    return values
 
 
 def strengths(values: list[float], weak: float, strong: float) -> list[int]:

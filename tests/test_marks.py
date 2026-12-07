@@ -40,6 +40,32 @@ def test_windows_scores_each_sentence_in_context():
     assert values[1] == max(values)
 
 
+def test_windows_never_asks_for_more_than_a_set_number_of_runs():
+    sentences = [f"Word{number}." for number in range(400)]
+    asked = []
+
+    def score(texts):
+        asked.append(len(texts))
+        return [float(text.count("Word399.")) for text in texts]
+
+    values = marks.windows(sentences, score, words=75)
+    assert len(values) == 400
+    assert sum(asked) <= marks.MAX_WINDOWS
+    assert values[0] == 0.0 and values[399] == 1.0
+
+
+def test_windows_scores_a_shared_run_once():
+    sentences = ["One two three.", "Four five six.", "Seven eight nine."]
+    asked = []
+
+    def score(texts):
+        asked.extend(texts)
+        return [1.0] * len(texts)
+
+    assert marks.windows(sentences, score, words=75) == [1.0, 1.0, 1.0]
+    assert asked == ["One two three. Four five six. Seven eight nine."]
+
+
 def test_strengths_uses_both_bars():
     assert marks.strengths([0.1, 1.0, 3.0], weak=0.5, strong=2.0) == [0, 1, 2]
 
