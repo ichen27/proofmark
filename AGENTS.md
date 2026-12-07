@@ -38,6 +38,10 @@ asked a typed question with no training (Cloudflare Clef), statistical detectors
   - Private writing: `private_eval` scores documents listed in `RAW_DATA_DIR/private/manifest.jsonl`.
   - Detector service: `calibration` (reference scores), `detector` (passages and bands, no PyTorch),
     `worker` (model process), `serve` (web page, JSON API and MCP endpoint), `static/index.html`.
+  - Hosted detector: `hosted` (scoring server for a container), `marks` (which sentences to mark as
+    reading AI-written), `marks_eval` (the measurement behind `marks.METHOD` and its bars), `ladder` (share of AI text in
+    each likelihood range), `hosted_check` (a running server against the committed scores).
+- `deploy/cloudflare/` — the image and the Worker that run `hosted` on Cloudflare.
 - `data/` — both evaluation sets, the texts generated for them, and the training mirrors (committed).
 - `results/` — scores per detector, summaries, reports and figures (committed deliverables).
 - Raw third-party downloads and trained model weights live outside Git in `RAW_DATA_DIR` (default
@@ -88,18 +92,45 @@ registered in the MCP hub as the eager HTTP backend `proofmark` (tools prefixed 
 - `results/calibration.json` is derived from committed scores; rebuild it with `calibration` whenever the
   long-set scores or the classifier change. The private reference lives in `RAW_DATA_DIR/private`.
 
+## The hosted detector
+
+`deploy/cloudflare/` runs the classifier in a Cloudflare container as the Worker `slice-detector`, for the
+Slice OS app AI Text Check (`ichen27/slice-ai-text-check`, private; its design and plans are in that
+repository under `docs/superpowers/`). Read [deploy/cloudflare/README.md](deploy/cloudflare/README.md).
+
+- It is deployed by hand from this machine, and only with the owner's go-ahead for that deploy: a running
+  container costs money.
+- The image is built from `deploy/cloudflare/context/`, which `build-context.sh` fills and Git ignores. It
+  carries the weights. It carries the private human reference only when built with
+  `--with-private-reference`, and only if the owner has agreed; as of 7 December 2026 the owner has not.
+- `hosted` keeps nothing of a request: no file, no database, no text in any log line. Keep it that way,
+  and keep the test that checks a failure is logged by its kind only.
+- `/score` must give the scores the evaluation committed. After changing `hosted`, `detector`, `textprep`
+  or the image, run `hosted_check` against a locally running container. `hosted` runs each text at its
+  own length, in batches; the evaluation and the local service pad every text to 512 tokens. The scores
+  agree to 0.0001, and `hosted_check` is what shows it.
+- One request may cost at most 12 model runs plus 48 for each of four marked passages
+  (`marks.MAX_WINDOWS`, `hosted.MARK_PASSAGES`). Do not remove those bounds.
+- `marks.METHOD`, `WEAK` and `STRONG` come from `marks_eval`. Change them only by running it again and
+  committing `results/marks.*` with the change.
+- `results/ladder.json` is derived from committed scores; rebuild it with `ladder` whenever the long-set
+  scores, the classifier or the reference change. An app that shows its figures must be updated with it.
+- The Worker follows Cloudflare's Durable Object container API (`ctx.container`), not the deprecated
+  `@cloudflare/containers` package or the legacy scheduling policy.
+
 ## Setup and validation
 
 ```sh
 uv sync
-bash ci/run.sh        # ruff + pytest; the same entry point CI uses
+bash ci/run.sh        # ruff, pytest and the Worker's Node test; the same entry point CI uses
 ```
 
 `bash ci/run.sh` syncs the default dependency groups, which removes PyTorch from the environment; run
 `uv sync --group ml` again before the local detectors.
 
-Tests cover the metrics, text preparation, half assignment and the detector statistics. They do not call
-any model and do not need PyTorch.
+Tests cover the metrics, text preparation, half assignment, the detector statistics, sentence marks and
+the hosted server (with a stand-in for the model). They do not call any model and do not need PyTorch.
+`ci/run.sh` needs Node 18 or newer for the Worker's test.
 
 ## Workflow
 

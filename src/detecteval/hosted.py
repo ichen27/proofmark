@@ -6,13 +6,14 @@
     POST /score    {"text": "...", "marks": false, "passages_at_most": 12}
 
 ``/score`` answers with the same result as the local detector (``detector.build_result``), plus how many
-words it covered, how long it took and, when asked, the sentences that raise each passage's score
-(``marks``). It differs from ``serve`` in what a container needs: the model loads in this process when the
+words it covered, how long it took and, when asked, the sentences of each passage to mark as reading
+AI-written (``marks``). It differs from ``serve`` in what a container needs: the model loads in this process when the
 server starts and stays loaded, because the platform stops the whole container when it is idle; there is
 no web page, no MCP endpoint and no second detector.
 
 While the model is loading, ``/score`` answers 503 with ``"starting": true`` at once, so a caller can say
-so and try again. Requests are scored one at a time.
+so and try again. If it cannot be loaded, ``/health`` and ``/score`` answer 500 and say so. Requests are
+scored one at a time.
 
 Nothing a request carries is kept: no file, no database, and no log line holds any of the text. A failure
 is logged by its kind only.

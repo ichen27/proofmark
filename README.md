@@ -319,6 +319,23 @@ uv run python -m detecteval.serve            # http://127.0.0.1:8941
 [launcher.json](launcher.json) is the manifest this project's own deployment uses with a personal app
 launcher; its paths are specific to that machine and are not needed to run the service.
 
+## Hosted detector: a container on Cloudflare
+
+The same classifier can run as a scoring service in a Cloudflare container, so an app can use it without
+a computer of yours being on. [deploy/cloudflare/](deploy/cloudflare/) has the image, the Worker that owns
+it and the instructions. It was built for AI Text Check, an app on a private launcher; as of 7 December
+2026 it has been built and checked locally and is not yet deployed.
+
+The service answers `POST /score` with the result described above and can also mark the sentences that
+sit in a part of the text that reads as AI-written. [results/marks.md](results/marks.md) says how the
+marking method was chosen: on held-out texts made of a human half and an AI half, 82% of its marks lay in
+the AI half and 93% of the AI half's sentences were marked.
+
+[results/ladder.json](results/ladder.json) has the figures an app needs to say what a percentage means:
+on held-out texts of 150, 300 and 500 words, how many in 100 were AI-written in each range of the
+likelihood (under 15%, 15 to 34%, 35 to 59%, 60 to 84%, 85% and up). With the public reference they are
+1, 8, 38, 65 and 97 in 100.
+
 ## Testing your own writing
 
 Private documents written before language models were common are the cleanest test of false accusations:
@@ -355,6 +372,9 @@ Binoculars and the classifier run locally: about 30 minutes and 60 minutes on an
 | Reports | [results/report.md](results/report.md), [results/comparison.md](results/comparison.md), [results/private_writing.md](results/private_writing.md), with `.json` twins | Markdown, JSON | `report`, `compare`, `private_eval report` |
 | Figures | [results/figures/](results/figures/) | PNG | `report`, `compare` |
 | Reference scores for the detector app | [results/calibration.json](results/calibration.json) | JSON | `calibration` |
+| Share of AI text in each likelihood range | [results/ladder.json](results/ladder.json) | JSON | `ladder` |
+| How the sentence marks were chosen | [results/marks.md](results/marks.md), [results/marks.json](results/marks.json) | Markdown, JSON | `marks_eval` (needs the classifier) |
+| Hosted detector | [deploy/cloudflare/](deploy/cloudflare/) | Dockerfile, Worker | [deploy/cloudflare/README.md](deploy/cloudflare/README.md) |
 | Trained classifiers (2 × 306 MB) | [release v0.3.0](https://github.com/ichen27/proofmark/releases/tag/v0.3.0) | Hugging Face model folders, gzipped tar | Extract into `RAW_DATA_DIR/models/`, then `python -m detecteval.classify raid mirrors`; or retrain with `train_classifier` |
 
 SHA-256 of the release files: `classifier-raid.tar.gz` `81ae99d8aa214fe596a5799cac1b5a19c8f67da5989284e9639a3431d535a9f5`,
@@ -373,9 +393,12 @@ results/          report.md, summary.json      first study
                   private_writing.md, .json        false accusations on private writing (aggregates only)
                   scores/, scores_long/, detectors/   raw scores per detector
                   figures/
+                  ladder.json, marks.md, marks.json   what a percentage means; how sentences are marked
+deploy/cloudflare/  the classifier as a scoring service in a Cloudflare container
 launcher.json     deployment manifest for the detector app (machine-specific)
 docs/screenshots/ the detector page
-tests/            unit tests for metrics, text preparation, splits, detector statistics and result bands
+tests/            unit tests for metrics, text preparation, splits, detector statistics, result bands,
+                  sentence marks and the hosted server
 ci/run.sh         single lint-and-test entry point used locally and in CI
 ```
 
