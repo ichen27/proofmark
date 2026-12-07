@@ -1,0 +1,55 @@
+from detecteval import marks
+
+
+def test_split_keeps_every_word():
+    text = 'Dr. Lee paid $3.50 for it. "Why?" she asked. No reason given'
+    parts = marks.split_sentences(text)
+    assert " ".join(parts) == text
+    assert len(parts) == 3
+
+
+def test_no_sentence_end_is_one_sentence():
+    assert marks.split_sentences("milk eggs flour butter") == ["milk eggs flour butter"]
+
+
+def test_groups_cover_every_sentence_once_in_order():
+    made = marks.groups(["a b c"] * 20, at_most=8)
+    assert len(made) <= 8
+    assert [i for group in made for i in group] == list(range(20))
+
+
+def test_leave_one_out_finds_the_sentence_that_carries_the_score():
+    sentences = ["plain one.", "LOADED two.", "plain three."]
+
+    def score(texts):
+        return [5.0 if "LOADED" in text else 1.0 for text in texts]
+
+    assert marks.leave_one_out(sentences, score) == [0.0, 4.0, 0.0]
+
+
+def test_windows_scores_each_sentence_in_context():
+    sentences = ["w " * 40 + "end.", "LOADED " * 40 + "end.", "w " * 40 + "end."]
+
+    def score(texts):
+        return [float(text.count("LOADED")) for text in texts]
+
+    values = marks.windows(sentences, score, words=75)
+    assert len(values) == 3
+    assert values[1] == max(values)
+
+
+def test_strengths_uses_both_bars():
+    assert marks.strengths([0.1, 1.0, 3.0], weak=0.5, strong=2.0) == [0, 1, 2]
+
+
+def test_mark_passage_skips_short_passages():
+    assert marks.mark_passage("One. Two.", lambda texts: [9.0] * len(texts)) == []
+
+
+def test_mark_passage_names_the_sentence_and_its_strength():
+    text = "Plain start here. LOADED middle part. Plain end here."
+
+    def score(texts):
+        return [5.0 if "LOADED" in text else 1.0 for text in texts]
+
+    assert marks.mark_passage(text, score) == [{"sentence": "LOADED middle part.", "strength": 2}]
