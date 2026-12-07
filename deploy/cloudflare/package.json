@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/route.test.mjs"
+    "test": "node --test test/route.test.mjs test/detector.test.mjs"
   }
 }

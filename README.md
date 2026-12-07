@@ -323,8 +323,9 @@ launcher; its paths are specific to that machine and are not needed to run the s
 
 The same classifier can run as a scoring service in a Cloudflare container, so an app can use it without
 a computer of yours being on. [deploy/cloudflare/](deploy/cloudflare/) has the image, the Worker that owns
-it and the instructions. It was built for AI Text Check, an app on a private launcher; as of 7 December
-2026 it has been built and checked locally and is not yet deployed.
+it and the instructions. It was built for AI Text Check, an app on a private launcher. As of 7 December
+2026 it is deployed and gives the committed scores there (largest difference 0.0001 on 50 held-out
+texts); a 500-word text takes about a second to score and about six with marks. Nothing calls it yet.
 
 The service answers `POST /score` with the result described above and can also mark the sentences that
 sit in a part of the text that reads as AI-written. [results/marks.md](results/marks.md) says how the

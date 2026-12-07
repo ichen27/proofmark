@@ -4,8 +4,8 @@ This folder runs Proofmark's trained classifier as a scoring service on Cloudfla
 it without anyone's own computer being on. It was built for a Slice OS app, AI Text Check, and is
 deployed by hand by this repository's maintainer.
 
-**Status (7 December 2026):** built and checked on one machine; not yet deployed. Start-up time and
-speed on Cloudflare have not been measured. The figures under "Speed" are from a local container.
+**Status (7 December 2026):** deployed as the Worker `slice-detector`, and timed and checked there
+(see "Speed"). Nothing calls it yet: the path through Slice OS and the app are not built.
 
 ## What it is
 
@@ -47,7 +47,9 @@ marked like any other: marks are not a second opinion on the score.
 
 While the container is waking or the model is loading, every request is answered at once with status
 503 and `"starting": true`. Ask again a few seconds later. If the model cannot be loaded at all, the
-answer is status 500 and says so; waiting will not help. The container sleeps after ten quiet minutes.
+answer is status 500 and says so; waiting will not help. The container sleeps on a ten-minute timer
+that starts when the Worker's Durable Object goes quiet: measured, about twelve minutes after the last
+request.
 
 One request costs at most 12 model runs for its passages and 48 more for each of the four passages that
 can carry marks.
@@ -78,24 +80,44 @@ than 0.01. On 7 December 2026 the largest difference was 0.0001.
 
 ## Speed
 
-Measured on 7 December 2026 in a local container held to half a processor and 4 GiB, on a Mac mini
-(Linux on ARM). Cloudflare's machines are different, so treat these as a rough guide until the deployed
-service has been timed.
+Measured on the deployed service on 7 December 2026, at the size set in `src/detector.js`
+(`standard-1`: 1/2 vCPU, 4 GiB), with `hosted_time` through the local probe described below. Seconds
+for the whole round trip from the maintainer's machine; the fastest of two runs.
 
 | Text | Score only | Score and marks |
 |---|---|---|
-| 75 words | 2.0 s | 3.7 s |
-| 300 words | 3.9 s | 15.0 s |
-| 500 words | 4.7 s | 25.1 s |
-| 3,000 words | 27.9 s | 116 s |
+| 75 words | 0.2 s | 0.5 s |
+| 300 words | 0.9 s | 3.8 s |
+| 500 words | 1.1 s | 6.4 s |
+| 3,000 words | 9.2 s | 30 s |
 
-The model was ready 14 seconds after the container started, and the container used about 560 MiB.
-Marks are the slow part, so a caller that wants an answer quickly should ask for the score first and
-the marks second.
+- **From asleep to a first answer: 11.5 seconds** (one measurement). During that time every request is
+  answered at once with "starting".
+- **Scores match:** `hosted_check` against the deployed service, 50 held-out texts, largest difference
+  from the committed scores 0.0001.
+- Marks are several times the cost of the score, so a caller that wants an answer quickly should ask
+  for the score first and the marks second.
 
-`context/` holds the weights and is ignored by Git. `./build-context.sh --with-private-reference` also
-copies a private human reference (one writer's score list, numbers only) into the image. Use it only with
-that writer's agreement; the default image has the public reference only.
+For comparison, a local container on a Mac mini held to half a processor (Linux on ARM) was about
+four times slower: 4.7 s and 25 s for 500 words. Do not size anything from a local run.
+
+### Timing and checking the deployed service yourself
+
+`slice-detector` has no public address, so there is nothing to point a tool at. [probe/](probe/) is a
+Worker that runs only on your machine and reaches the deployed one through a remote service binding:
+
+```sh
+cd probe && npx wrangler@4 dev --ip 127.0.0.1 --port 8799      # needs a Cloudflare API token for the account
+```
+
+Then, from the repository root:
+
+```sh
+uv run python -m detecteval.hosted_time http://127.0.0.1:8799          # add --wake after 15 quiet minutes
+uv run python -m detecteval.hosted_check http://127.0.0.1:8799
+```
+
+Do not deploy the probe.
 
 ## Deploy
 
@@ -104,19 +126,29 @@ that writer's agreement; the default image has the public reference only.
 npx wrangler@4 deploy            # needs Docker running and a Cloudflare API token for the account
 ```
 
-Wrangler builds the image for Cloudflare's machines, uploads it and deploys the Worker. To let another
+Wrangler builds the image for Cloudflare's machines, uploads it and deploys the Worker. The upload
+signs Docker in to Cloudflare's registry, so Docker must be able to keep a sign-in: if a push fails with
+"no basic auth credentials" right after "Login Succeeded", your Docker configuration is discarding
+them. To let another
 Worker call it, add a service binding to `slice-detector` in that Worker's configuration.
 
 ## Cost
 
-Cloudflare bills a container for the time it is awake. At the size set in `src/index.js` (1/2 vCPU,
-4 GiB) that is about 7 US cents an hour at the prices published in December 2026, after the monthly
-allowance included in the Workers Paid plan. Asleep, it costs nothing.
+Cloudflare bills a container while it is awake: memory and disk for the size it was given, and
+processor time only while it is working. At `standard-1` and the prices published in December 2026
+that is about 3.8 US cents for an hour awake and idle, and up to 7.4 cents for an hour of constant
+scoring. Asleep, it costs nothing. The Workers Paid plan includes a monthly allowance (25 GiB-hours
+of memory, 375 vCPU-minutes) shared by every container on the account, worth about six awake hours
+at this size.
+
+One check on its own costs about three quarters of a cent, nearly all of it the twelve minutes the
+container then stays awake. Anything that calls the service on a schedule keeps it awake: left awake
+all month it costs about 28 dollars idle.
 
 ## Checks
 
 ```sh
-node --test test/route.test.mjs                      # which requests reach the container
+npm test          # which requests reach the container, and how it is started, checked and left to sleep
 ```
 
 The server itself is tested in `tests/test_hosted.py` with a stand-in for the model.

@@ -1,0 +1,13 @@
+// A probe for timing and checking the deployed slice-detector from your own machine.
+// Run it with `npx wrangler@4 dev --ip 127.0.0.1 --port 8799` in this folder. It runs locally and
+// reaches the deployed Worker through a remote service binding. Do not deploy it: slice-detector is
+// meant to have no public address.
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "slice-detector-local-probe",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "services": [{ "binding": "DETECTOR", "service": "slice-detector", "remote": true }],
+}
