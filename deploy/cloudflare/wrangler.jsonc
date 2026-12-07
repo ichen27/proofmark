@@ -1,0 +1,28 @@
+// slice-detector: Proofmark's classifier in a container on Slice's Cloudflare account.
+// Deployed by hand by the maintainer; see README.md in this folder. Run ./build-context.sh first:
+// the image carries the trained weights, which are not in Git.
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "slice-detector",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // No public address. Only a Worker with a service binding to this one can call it.
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // Cloudflare's current way of running a container: the Durable Object starts it and chooses its
+  // image and size (src/index.js). One Durable Object, so one container at most.
+  "containers": [
+    {
+      "class_name": "Detector",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./Dockerfile" } },
+    },
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "DETECTOR", "class_name": "Detector" }],
+  },
+  "exports": {
+    "Detector": { "type": "durable-object", "storage": "sqlite" },
+  },
+}

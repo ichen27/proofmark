@@ -1,0 +1,83 @@
+{
+  "detector": "classifier-mirrors",
+  "rungs": [
+    150,
+    300,
+    500
+  ],
+  "texts": 1099,
+  "public": [
+    {
+      "from": 0,
+      "to": 15,
+      "human": 513,
+      "ai": 5,
+      "ai_in_100": 1
+    },
+    {
+      "from": 15,
+      "to": 35,
+      "human": 55,
+      "ai": 5,
+      "ai_in_100": 8
+    },
+    {
+      "from": 35,
+      "to": 60,
+      "human": 20,
+      "ai": 12,
+      "ai_in_100": 38
+    },
+    {
+      "from": 60,
+      "to": 85,
+      "human": 38,
+      "ai": 71,
+      "ai_in_100": 65
+    },
+    {
+      "from": 85,
+      "to": 100,
+      "human": 11,
+      "ai": 369,
+      "ai_in_100": 97
+    }
+  ],
+  "with_private": [
+    {
+      "from": 0,
+      "to": 15,
+      "human": 531,
+      "ai": 6,
+      "ai_in_100": 1
+    },
+    {
+      "from": 15,
+      "to": 35,
+      "human": 55,
+      "ai": 15,
+      "ai_in_100": 21
+    },
+    {
+      "from": 35,
+      "to": 60,
+      "human": 26,
+      "ai": 24,
+      "ai_in_100": 48
+    },
+    {
+      "from": 60,
+      "to": 85,
+      "human": 19,
+      "ai": 94,
+      "ai_in_100": 83
+    },
+    {
+      "from": 85,
+      "to": 100,
+      "human": 6,
+      "ai": 323,
+      "ai_in_100": 98
+    }
+  ]
+}
