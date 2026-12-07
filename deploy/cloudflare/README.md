@@ -20,13 +20,21 @@ speed on Cloudflare have not been measured. The figures under "Speed" are from a
 | `POST /score` | Scores `{"text": "...", "marks": false, "passages_at_most": 12}`. |
 | `GET /health` | `{"ok": true, "ready": true}` once the model has loaded. |
 
-`/score` answers with the local detector's result (see the main README) and three additions:
+`/score` answers with the local detector's result (see the main README) and these additions:
 
-- `covered_words`: how many words were scored.
+- `covered_words` and `scored_words`: how many words the passages span, and how many of those were
+  scored. They differ because a passage is scored at the longest reference length it fills: 200 words
+  are scored on their first 150.
 - `seconds`: how long it took.
-- `marks` on each passage, when asked: the sentences to highlight, as
-  `{"sentence": "...", "strength": 1 or 2}`. Marks are given for the first four passages, and only for a
-  passage at 35% or more.
+- `marks` on each passage: the sentences to highlight, as `{"sentence": "...", "strength": 1 or 2}`.
+  Empty unless the request asks for marks.
+
+A request with `"marks": true` also gets, on each passage, what a page needs to show the text:
+
+- `sentences`: every scored sentence in order, as `{"sentence": "...", "strength": 0, 1 or 2}`.
+- `unscored`: the words of the passage after the scored ones, or an empty string.
+- `marks_checked`: whether marks were looked for. They are for the first four passages only, and only
+  for a passage at 35% or more; elsewhere every strength is 0 and this is `false`.
 
 **What a mark means.** The classifier judges a stretch of text, not a sentence. A sentence is marked when
 the run of about 75 words around it reads as AI-written on its own, and strongly marked when it does so

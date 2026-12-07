@@ -6,10 +6,13 @@
     POST /score    {"text": "...", "marks": false, "passages_at_most": 12}
 
 ``/score`` answers with the same result as the local detector (``detector.build_result``), plus how many
-words it covered, how long it took and, when asked, the sentences of each passage to mark as reading
-AI-written (``marks``). It differs from ``serve`` in what a container needs: the model loads in this process when the
-server starts and stays loaded, because the platform stops the whole container when it is idle; there is
-no web page, no MCP endpoint and no second detector.
+words it covered and scored and how long it took. When asked for ``marks``, each passage also comes with
+its sentences and how strongly each is marked as reading AI-written, and with any words that were not
+scored, so a page can show the text with its marks.
+
+It differs from ``serve`` in what a container needs: the model loads in this process when the server
+starts and stays loaded, because the platform stops the whole container when it is idle; there is no web
+page, no MCP endpoint and no second detector.
 
 While the model is loading, ``/score`` answers 503 with ``"starting": true`` at once, so a caller can say
 so and try again. If it cannot be loaded, ``/health`` and ``/score`` answer 500 and say so. Requests are
@@ -36,7 +39,8 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from . import calibration, detector
-from .marks import mark_passage
+from .marks import rate_passage
+from .textprep import normalise, strip_markdown
 
 Scorer = Callable[[list[str]], list[float]]
 
@@ -106,11 +110,23 @@ def score_text(text: str, scorer: Scorer, reference: dict, marks: bool, passages
         notes.append(f"Only the first {len(passages)} {noun} ({covered} words) were scored.")
     scores = scorer([passage["text"] for passage in passages])
     result = detector.build_result(passages, False, {DETECTOR: scores}, reference, notes)
+    words, start = normalise(strip_markdown(text)).split(" "), 0
     for position, (passage, shown) in enumerate(zip(passages, result["passages"], strict=True)):
-        likely = shown["detectors"][DETECTOR]["ai_likelihood_percent"]
-        wanted = marks and position < MARK_PASSAGES and likely >= MARK_FROM_PERCENT
-        shown["marks"] = mark_passage(passage["text"], scorer) if wanted else []
+        scored = len(passage["text"].split(" "))
+        if marks:
+            likely = shown["detectors"][DETECTOR]["ai_likelihood_percent"]
+            checked = position < MARK_PASSAGES and likely >= MARK_FROM_PERCENT
+            # Everything a page needs to show the passage: each sentence that was scored, and the words
+            # after them that were not (a passage is scored at the longest reference length it fills).
+            shown["sentences"] = rate_passage(passage["text"], scorer if checked else None)
+            shown["marks"] = [entry for entry in shown["sentences"] if entry["strength"]]
+            shown["marks_checked"] = checked
+            shown["unscored"] = " ".join(words[start + scored:start + passage["words"]])
+        else:
+            shown["marks"] = []
+        start += passage["words"]
     result["covered_words"] = sum(passage["words"] for passage in passages)
+    result["scored_words"] = sum(len(passage["text"].split(" ")) for passage in passages)
     result["seconds"] = round(time.monotonic() - started, 2)
     return result
 

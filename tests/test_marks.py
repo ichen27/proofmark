@@ -85,6 +85,29 @@ def test_mark_passage_marks_the_sentences_whose_surroundings_score_high():
     assert made == [{"sentence": sentences[7], "strength": 2}, {"sentence": sentences[8], "strength": 2}]
 
 
+def test_rate_passage_gives_every_sentence_in_order_with_its_strength():
+    sentences = [f"Sentence{number} " + "plain " * 23 + "end." for number in range(8)]
+    sentences.append("Sentence8 " + "LOADED " * 23 + "end.")
+
+    def score(texts):
+        return [9.0 if "LOADED" in text else -9.0 for text in texts]
+
+    made = marks.rate_passage(" ".join(sentences), score)
+    assert [entry["sentence"] for entry in made] == sentences
+    assert [entry["strength"] for entry in made] == [0] * 7 + [2, 2]
+
+
+def test_rate_passage_without_a_scorer_marks_nothing_and_runs_nothing():
+    assert marks.rate_passage("One here. Two here. Three here.", None) == [
+        {"sentence": "One here.", "strength": 0}, {"sentence": "Two here.", "strength": 0},
+        {"sentence": "Three here.", "strength": 0}]
+
+
+def test_rate_passage_of_a_short_passage_marks_nothing():
+    made = marks.rate_passage("One. Two.", lambda texts: [9.0] * len(texts))
+    assert made == [{"sentence": "One.", "strength": 0}, {"sentence": "Two.", "strength": 0}]
+
+
 def test_chosen_method_is_one_of_the_two():
     assert marks.METHOD in ("leave_one_out", "windows")
     assert 0 < marks.WEAK < marks.STRONG

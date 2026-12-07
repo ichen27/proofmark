@@ -128,11 +128,21 @@ def strengths(values: list[float], weak: float, strong: float) -> list[int]:
     return [2 if value >= strong else 1 if value >= weak else 0 for value in values]
 
 
+def rate_passage(text: str, score: Scorer | None) -> list[dict]:
+    """Every sentence of one passage, in order, as {"sentence", "strength"} with strength 0, 1 or 2.
+
+    With no ``score`` nothing is run and every strength is 0: the sentences of a passage that is not
+    being checked for marks."""
+    sentences = split_sentences(text)
+    if score is None or len(sentences) < MIN_SENTENCES:
+        found = [0] * len(sentences)
+    else:
+        values = leave_one_out(sentences, score) if METHOD == "leave_one_out" else windows(sentences, score)
+        found = strengths(values, WEAK, STRONG)
+    return [{"sentence": sentence, "strength": strength}
+            for sentence, strength in zip(sentences, found, strict=True)]
+
+
 def mark_passage(text: str, score: Scorer) -> list[dict]:
     """The marked sentences of one passage, in order, as {"sentence", "strength"}."""
-    sentences = split_sentences(text)
-    if len(sentences) < MIN_SENTENCES:
-        return []
-    values = leave_one_out(sentences, score) if METHOD == "leave_one_out" else windows(sentences, score)
-    return [{"sentence": sentence, "strength": strength}
-            for sentence, strength in zip(sentences, strengths(values, WEAK, STRONG), strict=True) if strength]
+    return [entry for entry in rate_passage(text, score) if entry["strength"]]

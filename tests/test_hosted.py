@@ -40,6 +40,7 @@ def test_scores_with_the_given_scorer_and_reports_coverage(client):
     body = client.post("/score", json={"text": HUMAN_200}).json()
     assert body["ok"] is True
     assert body["covered_words"] == 200
+    assert body["scored_words"] == 150          # 200 words are scored at the 150-word length
     assert body["summary"]["ai_likelihood_percent"] < 35
     assert body["passages"][0]["marks"] == []
     assert body["seconds"] >= 0
@@ -56,6 +57,30 @@ def test_marks_name_the_sentences_that_carry_the_score(client):
     assert any(mark["sentence"].startswith("Sentence7 ") for mark in made)
     assert all(mark["strength"] in (1, 2) for mark in made)
     assert len(made) < 20
+
+
+def test_with_marks_a_passage_comes_with_all_its_sentences_and_what_was_not_scored(client):
+    body = client.post("/score", json={"text": ONE_LOADED_200, "marks": True}).json()
+    passage = body["passages"][0]
+    assert passage["scored_at_words"] == 150 and passage["words"] == 200
+    scored = " ".join(entry["sentence"] for entry in passage["sentences"])
+    assert len(scored.split(" ")) == 150
+    assert scored + " " + passage["unscored"] == ONE_LOADED_200
+    assert passage["marks"] == [entry for entry in passage["sentences"] if entry["strength"]]
+    assert passage["marks_checked"] is True
+
+
+def test_a_passage_not_checked_for_marks_says_so_and_still_gives_its_sentences(client):
+    passage = client.post("/score", json={"text": HUMAN_200, "marks": True}).json()["passages"][0]
+    assert passage["marks_checked"] is False
+    assert len(passage["sentences"]) == 15 and all(entry["strength"] == 0 for entry in passage["sentences"])
+    late = client.post("/score", json={"text": LOADED_3000, "marks": True}).json()["passages"][5]
+    assert late["marks_checked"] is False and late["sentences"] and late["unscored"] == ""
+
+
+def test_without_marks_the_answer_carries_none_of_the_text_back(client):
+    passage = client.post("/score", json={"text": ONE_LOADED_200}).json()["passages"][0]
+    assert "sentences" not in passage and "unscored" not in passage and "marks_checked" not in passage
 
 
 def test_no_marks_under_35_percent(client):
