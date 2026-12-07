@@ -43,16 +43,52 @@ MAX_BODY_BYTES = 400_000
 MARK_PASSAGES = 4           # marks cost several model runs a passage, so only the first 2,000 words get them
 MARK_FROM_PERCENT = 35      # a passage that reads as human-written has nothing worth marking
 DETECTOR = "classifier-mirrors"
+BATCH = 8                   # texts in one model run
+NOT_LOADED = "The model could not be loaded."
 log = logging.getLogger("detecteval.hosted")
 
 
-def load_classifier() -> Scorer:
-    """The trained classifier, loaded once. Imported here so the tests need no PyTorch."""
-    from .worker import Models
+def in_batches(texts: list[str], score_batch: Scorer, size: int = BATCH) -> list[float]:
+    """Scores for ``texts`` in their own order, asked for ``size`` at a time with like lengths together."""
+    order = sorted(range(len(texts)), key=lambda index: len(texts[index].split(" ")))
+    scores = [0.0] * len(texts)
+    for start in range(0, len(order), size):
+        chosen = order[start:start + size]
+        for index, value in zip(chosen, score_batch([texts[index] for index in chosen]), strict=True):
+            scores[index] = value
+    return scores
 
-    models = Models()
-    models.classifier_logits(["warm up"])       # load the weights now, not on the first request
-    return models.classifier_logits
+
+def load_classifier() -> Scorer:
+    """The trained classifier, loaded once. Imported here so the tests need no PyTorch.
+
+    The evaluation and the local service pad every text to the full 512 tokens. Here a text runs at its own
+    length, beside others of like length: the padding is masked out either way, so the scores are the same
+    (``hosted_check`` compares them), and on a container's share of a processor a 75-word run costs a
+    fraction of a 500-word one instead of the same.
+    """
+    import torch
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+    from .classify import MAX_TOKENS
+    from .train_classifier import model_dir
+    from .worker import RECIPE
+
+    path = model_dir(RECIPE)
+    tokenizer = AutoTokenizer.from_pretrained(path)
+    model = AutoModelForSequenceClassification.from_pretrained(path).eval()
+
+    def score_batch(batch: list[str]) -> list[float]:
+        inputs = tokenizer(batch, return_tensors="pt", padding=True, truncation=True, max_length=MAX_TOKENS)
+        with torch.inference_mode():
+            logits = model(**inputs).logits.float()
+        return [float(value) for value in logits[:, 1] - logits[:, 0]]
+
+    def scorer(texts: list[str]) -> list[float]:
+        return in_batches(texts, score_batch)
+
+    scorer(["warm up"])                         # the first run is slow; take it now, not on a request
+    return scorer
 
 
 def score_text(text: str, scorer: Scorer, reference: dict, marks: bool, passages_at_most: int) -> dict:
@@ -100,7 +136,7 @@ async def read_limited(request: Request, limit: int) -> bytes | None:
 def create_app(scorer: Scorer | None = None, load: Callable[[], Scorer] | None = None) -> Starlette:
     """The server. With no ``scorer``, ``load`` (by default the real classifier) runs in the background
     when the server starts, and ``/score`` answers "starting" until it has finished."""
-    state: dict = {"scorer": scorer}
+    state: dict = {"scorer": scorer, "failed": False}
     reference = calibration.load()
     lock = asyncio.Lock()
 
@@ -108,7 +144,9 @@ def create_app(scorer: Scorer | None = None, load: Callable[[], Scorer] | None =
         try:
             state["scorer"] = (load or load_classifier)()
         except Exception as error:  # noqa: BLE001 - the reason must reach the log whatever it is
-            log.error("the model could not be loaded: %s", type(error).__name__)
+            # Loading reads only this image's own files, so the message holds no one's text.
+            log.error("the model could not be loaded: %s: %s", type(error).__name__, error)
+            state["failed"] = True
 
     @asynccontextmanager
     async def lifespan(_: Starlette) -> AsyncIterator[None]:
@@ -117,6 +155,8 @@ def create_app(scorer: Scorer | None = None, load: Callable[[], Scorer] | None =
         yield
 
     async def health(_: Request) -> JSONResponse:
+        if state["failed"]:
+            return refuse(500, NOT_LOADED, ready=False)
         return JSONResponse({"ok": True, "ready": state["scorer"] is not None})
 
     async def score(request: Request) -> JSONResponse:
@@ -137,6 +177,8 @@ def create_app(scorer: Scorer | None = None, load: Callable[[], Scorer] | None =
             return refuse(400, 'Send JSON like {"text": "...", "marks": false, "passages_at_most": 12}, '
                                f"with passages_at_most from 1 to {detector.MAX_PASSAGES}.")
         scorer_now = state["scorer"]
+        if state["failed"]:
+            return refuse(500, NOT_LOADED)
         if scorer_now is None:
             return refuse(503, "The detector is starting.", starting=True)
         async with lock:

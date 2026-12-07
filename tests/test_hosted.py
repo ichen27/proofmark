@@ -143,3 +143,37 @@ def test_two_requests_at_once_both_answer_correctly(client):
 def test_only_score_and_health_exist(client):
     assert client.get("/").status_code == 404
     assert client.get("/score").status_code == 405
+
+
+def test_a_model_that_cannot_load_is_reported_and_not_called_starting(caplog):
+    def broken():
+        raise FileNotFoundError("/data/models/mirrors/model.safetensors")
+
+    with caplog.at_level(logging.ERROR), TestClient(hosted.create_app(load=broken)) as made:
+        for _ in range(200):
+            if made.get("/health").status_code == 500:
+                break
+            threading.Event().wait(0.01)
+        health = made.get("/health")
+        assert health.status_code == 500
+        assert health.json() == {"ok": False, "ready": False, "error": "The model could not be loaded."}
+        response = made.post("/score", json={"text": HUMAN_200})
+        assert response.status_code == 500
+        assert response.json() == {"ok": False, "error": "The model could not be loaded."}
+    assert "FileNotFoundError" in caplog.text and "model.safetensors" in caplog.text
+
+
+def test_in_batches_runs_texts_of_like_length_together_and_keeps_their_order():
+    texts = ["a b c d e f", "a", "a b c d e", "a b", "a b c"]
+    asked = []
+
+    def score_batch(batch):
+        asked.append(batch)
+        return [float(len(text.split())) for text in batch]
+
+    assert hosted.in_batches(texts, score_batch, size=2) == [6.0, 1.0, 5.0, 2.0, 3.0]
+    assert asked == [["a", "a b"], ["a b c", "a b c d e"], ["a b c d e f"]]
+
+
+def test_in_batches_of_nothing_asks_for_nothing():
+    assert hosted.in_batches([], lambda batch: 1 / 0, size=8) == []
