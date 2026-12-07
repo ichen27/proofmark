@@ -1,4 +1,6 @@
-from detecteval import marks
+import json
+
+from detecteval import config, marks
 
 
 def test_split_keeps_every_word():
@@ -46,10 +48,25 @@ def test_mark_passage_skips_short_passages():
     assert marks.mark_passage("One. Two.", lambda texts: [9.0] * len(texts)) == []
 
 
-def test_mark_passage_names_the_sentence_and_its_strength():
-    text = "Plain start here. LOADED middle part. Plain end here."
+def test_mark_passage_marks_the_sentences_whose_surroundings_score_high():
+    sentences = [f"Sentence{number} " + "plain " * 23 + "end." for number in range(8)]
+    sentences.append("Sentence8 " + "LOADED " * 23 + "end.")
 
     def score(texts):
-        return [5.0 if "LOADED" in text else 1.0 for text in texts]
+        return [9.0 if "LOADED" in text else -9.0 for text in texts]
 
-    assert marks.mark_passage(text, score) == [{"sentence": "LOADED middle part.", "strength": 2}]
+    made = marks.mark_passage(" ".join(sentences), score)
+    assert made == [{"sentence": sentences[7], "strength": 2}, {"sentence": sentences[8], "strength": 2}]
+
+
+def test_chosen_method_is_one_of_the_two():
+    assert marks.METHOD in ("leave_one_out", "windows")
+    assert 0 < marks.WEAK < marks.STRONG
+
+
+def test_the_method_and_bars_are_the_measured_ones():
+    measured = json.loads((config.RESULTS_DIR / "marks.json").read_text())["methods"]
+    best = max(measured, key=lambda method: measured[method]["test_weak"]["recall"])
+    assert marks.METHOD == best
+    assert marks.WEAK == round(measured[best]["weak"], 2)
+    assert marks.STRONG == round(measured[best]["strong"], 2)

@@ -1,0 +1,57 @@
+{
+  "half_words": 250,
+  "weak_precision": 0.8,
+  "strong_precision": 0.95,
+  "texts": {
+    "calib": 120,
+    "test": 120
+  },
+  "texts_shown_marks": {
+    "calib": 83,
+    "test": 89
+  },
+  "methods": {
+    "leave_one_out": {
+      "weak": 0.26755714416503906,
+      "strong": 2.819265365600586,
+      "test_weak": {
+        "marked": 414,
+        "in_ai": 334,
+        "precision": 0.8067632850241546,
+        "recall": 0.2992831541218638
+      },
+      "test_strong": {
+        "marked": 57,
+        "in_ai": 45,
+        "precision": 0.7894736842105263,
+        "recall": 0.04032258064516129
+      },
+      "control_texts": 47,
+      "control_texts_at_35": 3,
+      "control_texts_marked": 3,
+      "runs_per_text": 8.8,
+      "seconds_per_text": 0.45
+    },
+    "windows": {
+      "weak": 1.3290765285491943,
+      "strong": 7.767778396606445,
+      "test_weak": {
+        "marked": 1274,
+        "in_ai": 1043,
+        "precision": 0.8186813186813187,
+        "recall": 0.9345878136200717
+      },
+      "test_strong": {
+        "marked": 766,
+        "in_ai": 740,
+        "precision": 0.9660574412532638,
+        "recall": 0.6630824372759857
+      },
+      "control_texts": 47,
+      "control_texts_at_35": 3,
+      "control_texts_marked": 3,
+      "runs_per_text": 22.8,
+      "seconds_per_text": 1.19
+    }
+  }
+}

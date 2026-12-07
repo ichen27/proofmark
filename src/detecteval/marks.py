@@ -1,4 +1,4 @@
-"""Which sentences of a passage raise its score.
+"""Which sentences of a passage to mark as reading AI-written.
 
 The classifier judges a passage as a whole, so a sentence has no score of its own. Two ways of getting
 one are kept here, and ``marks_eval`` measures both on texts stitched from human and AI halves:
@@ -6,6 +6,11 @@ one are kept here, and ``marks_eval`` measures both on texts stitched from human
   leave_one_out   score the passage again with each group of sentences removed; a sentence's value is how
                   far the score falls without its group
   windows         score the run of about 75 words around each sentence
+
+``windows`` is the one in use (results/marks.md): at the same share of marks in the AI half it marked 93%
+of the AI-half sentences where ``leave_one_out`` marked 30%. So a mark says that the stretch of about 75
+words around the sentence reads as AI-written on its own. It cannot single out one sentence inside a
+stretch, and a human text the classifier gets wrong is marked like any other.
 
 Everything here works on a passage as the detectors see it (whitespace already collapsed) and takes the
 scoring function as an argument, so it needs no model and no PyTorch. Scores are the classifier's log-odds:
@@ -18,9 +23,9 @@ from collections.abc import Callable
 
 Scorer = Callable[[list[str]], list[float]]
 
-METHOD = "leave_one_out"
-WEAK = 0.5              # a sentence at or above this value is marked
-STRONG = 2.0            # and at or above this one, marked strongly
+METHOD = "windows"      # chosen by measurement, as are the two bars: results/marks.json
+WEAK = 1.33             # a sentence at or above this value is marked
+STRONG = 7.77           # and at or above this one, marked strongly
 MIN_SENTENCES = 3       # a shorter passage is too little to tell sentences apart
 
 _END = re.compile(r"[.!?][\"'”’)\]]*$")
