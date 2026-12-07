@@ -8,7 +8,8 @@ requires-python = ">=3.11"
 dependencies = ["numpy>=1.26", "matplotlib>=3.8", "duckdb>=1.1"]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6"]
+# starlette and httpx2 are here so the hosted server's tests run without the model or the "serve" group.
+dev = ["pytest>=8", "ruff>=0.6", "starlette>=0.40", "httpx2>=1"]
 # Local detectors (Binoculars and the trained classifier). Not needed for the tests or the report.
 ml = ["torch>=2.6", "transformers>=4.48", "accelerate>=1.2"]
 # The detector web app and MCP server. Needs the ml group as well, for the model worker.
