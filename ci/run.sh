@@ -7,4 +7,4 @@ command -v uv >/dev/null || python -m pip install --quiet uv
 uv sync --locked
 uv run ruff check src tests
 uv run pytest -q
-node --test deploy/cloudflare/test/route.test.mjs
+node --test deploy/cloudflare/test/route.test.mjs deploy/cloudflare/test/detector.test.mjs
