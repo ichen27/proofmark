@@ -40,7 +40,8 @@ asked a typed question with no training (Cloudflare Clef), statistical detectors
     `worker` (model process), `serve` (web page, JSON API and MCP endpoint), `static/index.html`.
   - Hosted detector: `hosted` (scoring server for a container), `marks` (which sentences to mark as
     reading AI-written), `marks_eval` (the measurement behind `marks.METHOD` and its bars), `ladder` (share of AI text in
-    each likelihood range), `hosted_check` (a running server against the committed scores).
+    each likelihood range), `hosted_check` (a running server against the committed scores), `hosted_time` (how long a running
+    server takes).
 - `deploy/cloudflare/` — the image and the Worker that run `hosted` on Cloudflare.
 - `data/` — both evaluation sets, the texts generated for them, and the training mirrors (committed).
 - `results/` — scores per detector, summaries, reports and figures (committed deliverables).
@@ -116,7 +117,17 @@ repository under `docs/superpowers/`). Read [deploy/cloudflare/README.md](deploy
 - `results/ladder.json` is derived from committed scores; rebuild it with `ladder` whenever the long-set
   scores, the classifier or the reference change. An app that shows its figures must be updated with it.
 - The Worker follows Cloudflare's Durable Object container API (`ctx.container`), not the deprecated
-  `@cloudflare/containers` package or the legacy scheduling policy.
+  `@cloudflare/containers` package or the legacy scheduling policy. Its container handling is in
+  `deploy/cloudflare/src/detector.js`, tested with a stand-in container. Do not add `monitor()` back:
+  Cloudflare documents that a pending one can keep the Durable Object active for up to 15 minutes, and
+  the container's sleep timer starts only after that.
+- It was first deployed on 7 December 2026 and has no public address. To time or check the deployed
+  service, run the probe in `deploy/cloudflare/probe/` locally (`wrangler dev`, remote service binding)
+  and point `hosted_time` or `hosted_check` at it. Never deploy a probe or give the Worker an address.
+- On the Mac mini, Docker is configured to discard registry sign-ins and the keychain is locked in a
+  remote session, so `wrangler deploy` cannot push the image as things stand. Deploy with a temporary
+  `DOCKER_CONFIG` whose credential store is a file in a private folder, and delete it afterwards. Quit
+  OrbStack when the deploy is done.
 
 ## Setup and validation
 
