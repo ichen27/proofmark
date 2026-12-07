@@ -7,7 +7,7 @@
 // A request that finds the container asleep starts it and is answered at once with 503 and
 // "starting": true, so the caller can say so and try again. The server inside answers the same way
 // while it loads the model. The container sleeps ten minutes after the Durable Object goes quiet,
-// which was about twelve minutes after the last request when measured.
+// which was 12 and 15 minutes after the last request in two measurements.
 // Nothing a request carries is logged here.
 import { DurableObject } from "cloudflare:workers";
 import { handle, restore } from "./detector.js";

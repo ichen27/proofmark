@@ -48,8 +48,8 @@ marked like any other: marks are not a second opinion on the score.
 While the container is waking or the model is loading, every request is answered at once with status
 503 and `"starting": true`. Ask again a few seconds later. If the model cannot be loaded at all, the
 answer is status 500 and says so; waiting will not help. The container sleeps on a ten-minute timer
-that starts when the Worker's Durable Object goes quiet: measured, about twelve minutes after the last
-request.
+that starts when the Worker's Durable Object goes quiet. Measured twice, that was 12 and 15 minutes
+after the last request.
 
 One request costs at most 12 model runs for its passages and 48 more for each of the four passages that
 can carry marks.
@@ -91,7 +91,8 @@ for the whole round trip from the maintainer's machine; the fastest of two runs.
 | 500 words | 1.1 s | 6.4 s |
 | 3,000 words | 9.2 s | 30 s |
 
-- **From asleep to a first answer: 11.5 seconds** (one measurement). During that time every request is
+- **From asleep to a first answer: 11.5 seconds**, and 24.7 seconds for the first start after a deploy,
+  when the new image has to be fetched (one measurement each). During that time every request is
   answered at once with "starting".
 - **Scores match:** `hosted_check` against the deployed service, 50 held-out texts, largest difference
   from the committed scores 0.0001.
@@ -141,8 +142,9 @@ scoring. Asleep, it costs nothing. The Workers Paid plan includes a monthly allo
 of memory, 375 vCPU-minutes) shared by every container on the account, worth about six awake hours
 at this size.
 
-One check on its own costs about three quarters of a cent, nearly all of it the twelve minutes the
-container then stays awake. Anything that calls the service on a schedule keeps it awake: left awake
+One check on its own costs just under a cent, nearly all of it the 12 to 15 minutes the container
+then stays awake. A shorter timer (`SLEEP_AFTER_MS` in `src/detector.js`) would lower that and make
+waits for a waking container more common. Anything that calls the service on a schedule keeps it awake: left awake
 all month it costs about 28 dollars idle.
 
 ## Checks
