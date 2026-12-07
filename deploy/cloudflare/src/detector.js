@@ -4,7 +4,8 @@
 // The container is not watched with monitor(). Cloudflare's documentation says a pending monitor()
 // can keep the Durable Object active for up to 15 minutes, and the sleep timer only starts once the
 // Durable Object is inactive. Watching was only for a log line, which is not worth a container that
-// may stay awake, and be paid for, that much longer.
+// may stay awake, and be paid for, that much longer. Removing it did not measurably shorten the time
+// awake (12 minutes with the watch, 15 without, one measurement each), so this is a precaution.
 
 export const PORT = 8080;
 /** How long the container stays up after the Durable Object goes quiet. */
