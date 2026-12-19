@@ -110,9 +110,9 @@ def summarise(passages: list[dict]) -> dict:
     bands = [reading["band"] for reading in readings]
     counts = {name: bands.count(name) for _, name in BANDS}
     total, ai_like = len(bands), counts["strong"] + counts["moderate"]
-    words = [passage.get("words", 1) for passage in passages]
+    words = [passage["scored_words"] for passage in passages]
     weighted = sum(reading["ai_likelihood_percent"] * count for reading, count in zip(readings, words, strict=True))
-    percent = round(weighted / sum(words))          # longer passages count for more
+    percent = round(weighted / sum(words))          # weight only the text supplied to the detector
     if total == 1:
         label, reading = readings[0]["label"], readings[0]["plain"]
     elif ai_like == total:
@@ -145,14 +145,17 @@ def build_result(passages: list[dict], truncated: bool, scores: dict[str, list[f
                 curves[key] = curves_for(name, passage["rung"], calibration)
             detectors[name] = interpret(name, passage["rung"], values[position], calibration, curves[key])
         out_passages.append({"index": passage["index"], "words": passage["words"],
+                             "scored_words": len(passage["text"].split()),
                              "scored_at_words": passage["rung"], "start": passage["text"][:90],
                              "detectors": detectors})
     notes = list(notes or [])
     if truncated:
         notes.append(f"Only the first {MAX_PASSAGES} passages were scored.")
-    if any(passage["rung"] < 150 for passage in passages):
+    if any(passage["scored_words"] < 150 for passage in out_passages):
         notes.append("Some passages are under 150 words, where results are unreliable.")
     return {"ok": True, "summary": summarise(out_passages), "passages": out_passages, "notes": notes,
+            "covered_words": sum(p["words"] for p in out_passages),
+            "scored_words": sum(p["scored_words"] for p in out_passages),
             "private_reference": bool(calibration.get("private")), "limits": LIMITS}
 
 
