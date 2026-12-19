@@ -92,7 +92,7 @@ PERCENT = {"none": 10, "weak": 45, "moderate": 70, "strong": 95}
 
 
 def reading(band, words=300):
-    return {"words": words, "detectors": {"classifier-mirrors": {
+    return {"words": words, "scored_words": words, "detectors": {"classifier-mirrors": {
         "band": band, "label": detector.LABELS[band], "plain": "x", "ai_likelihood_percent": PERCENT[band]}}}
 
 
@@ -124,3 +124,15 @@ def test_probability_curve_never_decreases_and_balances_the_classes():
     assert likelihood(curve, -5.0) == 0.01 and likelihood(curve, 50.0) == 0.99
     # One human at 3.0 and one AI text at 2.5 overlap: with equal class weight the human counts double.
     assert 0.2 < likelihood(curve, 2.75) < 0.5
+
+
+def test_sentence_boundary_controls_coverage_and_weight_independently_of_calibration():
+    text = words(500) + " " + words(254, per_sentence=130)
+    passages, truncated = detector.split_passages(text)
+    result = detector.build_result(passages, truncated, {"classifier-mirrors": [120., 20.]}, CALIBRATION)
+    first, second = result["passages"]
+    assert (second["scored_words"], second["scored_at_words"], second["words"]) == (130, 150, 254)
+    assert (result["scored_words"], result["covered_words"]) == (630, 754)
+    assert any("under 150" in note for note in result["notes"])
+    a, b = (p["detectors"]["classifier-mirrors"]["ai_likelihood_percent"] for p in (first, second))
+    assert result["summary"]["ai_likelihood_percent"] == round((500 * a + 130 * b) / 630)

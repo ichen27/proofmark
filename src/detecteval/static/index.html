@@ -205,8 +205,8 @@ function renderNumbers(name, d) {
 
 function renderPassage(p, many) {
   const main = p.detectors["classifier-mirrors"], second = p.detectors["binoculars"];
-  const length = p.words <= p.scored_at_words ? `${p.words} words`
-    : `${p.words} words, scored on the first ${p.scored_at_words}`;
+  const length = p.words === p.scored_words ? `${p.words} words`
+    : `${p.words} words, scored on the first ${p.scored_words}`;
   const parts = [
     el("h3", {}, many ? `Passage ${p.index}, ${length}` : length),
     el("p", {class: "passage-label", "data-band": main.band}, el("span", {class: "dot"}),
@@ -222,6 +222,7 @@ function renderPassage(p, many) {
   }
   parts.push(el("details", {},
     el("summary", {}, "Show the numbers"),
+    el("p", {}, `Compared with the ${p.scored_at_words}-word reference group.`),
     el("p", {class: "start"}, `Begins: “${p.start}…”`),
     ...Object.entries(p.detectors).map(([name, d]) => renderNumbers(name, d))));
   return el("div", {class: "passage", id: `passage-${p.index}`}, ...parts);
@@ -232,7 +233,7 @@ function render(result) {
   $("number").textContent = `${result.summary.ai_likelihood_percent}%`;
   $("label").textContent = result.summary.label;
   $("caption").textContent = many
-    ? `AI likelihood, averaged over ${result.passages.length} passages by length.`
+    ? `AI likelihood, averaged over ${result.passages.length} passages by words scored.`
     : "AI likelihood: the chance this is AI-written, if AI and human text were equally likely beforehand.";
   $("reading").textContent = result.summary.reading;
   $("overview").hidden = !many;
@@ -251,13 +252,26 @@ function showError(message) {
   $("status").replaceChildren(el("div", {class: "error"}, message));
 }
 
+let revision = 0;
+function invalidate() {
+  revision++;
+  $("result").hidden = true;
+  $("status").textContent = "";
+  $("submit").disabled = false;
+  $("submit").textContent = "Score text";
+}
+
+$("binoculars").addEventListener("change", invalidate);
 $("text").addEventListener("input", () => {
+  invalidate();
   const words = $("text").value.trim().split(/\s+/).filter(Boolean).length;
   $("count").textContent = `${words} word${words === 1 ? "" : "s"}`;
 });
 
 $("form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  const version = ++revision;
+  $("result").hidden = true;
   const button = $("submit");
   button.disabled = true;
   button.textContent = "Scoring…";
@@ -268,18 +282,21 @@ $("form").addEventListener("submit", async (event) => {
       body: JSON.stringify({text: $("text").value, binoculars: $("binoculars").checked}),
     });
     const result = await response.json();
-    if (!result.ok) {
-      $("result").hidden = true;
+    if (version !== revision) return;
+    if (!response.ok || !result.ok) {
       showError(result.error || "Could not score the text.");
     } else {
       $("status").textContent = "";
       render(result);
     }
   } catch (error) {
+    if (version !== revision) return;
     showError("The detector did not answer. Check that the app is running, then score the text again.");
   } finally {
-    button.disabled = false;
-    button.textContent = "Score text";
+    if (version === revision) {
+      button.disabled = false;
+      button.textContent = "Score text";
+    }
   }
 });
 

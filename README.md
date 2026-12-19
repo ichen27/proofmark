@@ -287,7 +287,10 @@ writing to be shown as a signal. Nothing leaves the machine.
 For each passage of up to 500 words the result gives an AI likelihood from 1% to 99%, a label that follows
 it (Human-like under 30%, Slightly AI-like, AI-like from 60%, Strongly AI-like from 85%) and one sentence
 saying how often human writing scores that high, such as "Only about 1 in 30 human texts score this
-high." The whole text gets the average, weighted by passage length.
+high." The whole text gets the average, weighted by the words sent to the detector in each passage.
+The response reports the passage length (`words`), the actual input length (`scored_words`) and the
+calibration group (`scored_at_words`) separately. For example, a sentence boundary can leave 130 words
+to score in the 150-word reference group. The remaining words do not increase that passage's weight.
 
 The likelihood is the chance a passage is AI-written if AI and human text were equally likely
 beforehand. It is read off a never-decreasing curve fitted to the reference scores, with the private

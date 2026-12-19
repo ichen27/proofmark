@@ -107,12 +107,12 @@ def score_text(text: str, scorer: Scorer, reference: dict, marks: bool, passages
         passages = passages[:passages_at_most]
         covered = sum(passage["words"] for passage in passages)
         noun = "passage" if len(passages) == 1 else "passages"
-        notes.append(f"Only the first {len(passages)} {noun} ({covered} words) were scored.")
+        notes.append(f"The analysis covers only the first {len(passages)} {noun} ({covered} words).")
     scores = scorer([passage["text"] for passage in passages])
     result = detector.build_result(passages, False, {DETECTOR: scores}, reference, notes)
     words, start = normalise(strip_markdown(text)).split(" "), 0
     for position, (passage, shown) in enumerate(zip(passages, result["passages"], strict=True)):
-        scored = len(passage["text"].split(" "))
+        scored = shown["scored_words"]
         if marks:
             likely = shown["detectors"][DETECTOR]["ai_likelihood_percent"]
             checked = position < MARK_PASSAGES and likely >= MARK_FROM_PERCENT
@@ -125,8 +125,6 @@ def score_text(text: str, scorer: Scorer, reference: dict, marks: bool, passages
         else:
             shown["marks"] = []
         start += passage["words"]
-    result["covered_words"] = sum(passage["words"] for passage in passages)
-    result["scored_words"] = sum(len(passage["text"].split(" ")) for passage in passages)
     result["seconds"] = round(time.monotonic() - started, 2)
     return result
 
